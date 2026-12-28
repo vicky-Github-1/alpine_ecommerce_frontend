@@ -1,8 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, api, type ApiUser } from "../api/client";
-import { AuthContext } from "./auth";
-
-const AUTH_SESSION_KEY = "viva-authenticated";
+import { AUTH_SESSION_KEY, AuthContext } from "./auth";
 
 function hasSavedSession() {
   try {
@@ -25,6 +23,7 @@ function saveSessionState(isAuthenticated: boolean) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ApiUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionRestored, setSessionRestored] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
   useEffect(() => {
@@ -36,11 +35,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     void api.auth.me()
       .then(({ user: currentUser }) => {
-        if (active) setUser(currentUser);
+        if (active) {
+          setUser(currentUser);
+          setSessionRestored(true);
+        }
       })
       .catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 401) {
           saveSessionState(false);
+          if (active) setSessionRestored(false);
         } else {
           console.error("Unable to restore authentication session.", error);
         }
@@ -56,18 +59,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const result = await api.auth.login(email, password);
     saveSessionState(true);
+    setSessionRestored(false);
     setUser(result.user);
   };
 
   const register = async (name: string, email: string, password: string) => {
     const result = await api.auth.register(name, email, password);
     saveSessionState(true);
+    setSessionRestored(false);
     setUser(result.user);
   };
 
   const logout = async () => {
     await api.auth.logout();
     saveSessionState(false);
+    setSessionRestored(false);
     setUser(null);
   };
 
@@ -76,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         loading,
+        sessionRestored,
         accountOpen,
         showAccount: () => setAccountOpen(true),
         hideAccount: () => setAccountOpen(false),

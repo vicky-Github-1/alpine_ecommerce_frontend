@@ -1,9 +1,12 @@
 import { createContext, useContext } from "react";
 import type { ApiUser } from "../api/client";
 
+export const AUTH_SESSION_KEY = "viva-authenticated";
+
 export interface AuthContextValue {
   user: ApiUser | null;
   loading: boolean;
+  sessionRestored: boolean;
   accountOpen: boolean;
   showAccount: () => void;
   hideAccount: () => void;

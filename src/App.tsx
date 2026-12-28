@@ -78,7 +78,7 @@ function App() {
       </Routes>
       <Footer />
       <ToastContainer
-        position="top-right"
+        position="bottom-right"
         autoClose={1600}
         theme="colored"
         hideProgressBar={false}

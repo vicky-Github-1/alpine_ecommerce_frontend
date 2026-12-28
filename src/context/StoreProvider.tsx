@@ -6,7 +6,7 @@ import {
 } from "react";
 import { toast } from "react-toastify";
 import { api } from "../api/client";
-import { useAuth } from "./auth";
+import { AUTH_SESSION_KEY, useAuth } from "./auth";
 import { useProducts } from "./products";
 import { StoreContext, type StoreSnapshot } from "./store";
 
@@ -46,12 +46,15 @@ function readStoreSnapshot(): StoreSnapshot {
       throw new Error("Saved storefront data has an invalid shape.");
     }
 
+    const hasAuthenticatedSession =
+      window.localStorage.getItem(AUTH_SESSION_KEY) === "true";
     return {
-      cartItems: parsed.cartItems
-        .map((item) => ({
-          productId: item.productId,
-          quantity: Math.min(10, Math.max(1, item.quantity)),
-        })),
+      cartItems: hasAuthenticatedSession
+        ? []
+        : parsed.cartItems.map((item) => ({
+            productId: item.productId,
+            quantity: Math.min(10, Math.max(1, item.quantity)),
+          })),
       wishlistIds: [...new Set(parsed.wishlistIds)],
     };
   } catch (error) {
@@ -62,7 +65,7 @@ function readStoreSnapshot(): StoreSnapshot {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const products = useProducts();
-  const { user } = useAuth();
+  const { user, loading: authLoading, sessionRestored } = useAuth();
   const [snapshot, setSnapshot] = useState(readStoreSnapshot);
   const previousUserId = useRef<string | null>(null);
   const snapshotRef = useRef(snapshot);
@@ -70,18 +73,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const productIds = new Set(products.map((product) => product._id));
 
   useEffect(() => {
+    if (authLoading) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      const savedSnapshot = user
+        ? { ...snapshot, cartItems: [] }
+        : snapshot;
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(savedSnapshot));
     } catch (error) {
       console.error("Unable to save storefront data.", error);
     }
-  }, [snapshot]);
+  }, [snapshot, authLoading, user]);
 
   useEffect(() => {
+    if (authLoading) return;
+
     if (user?.role === "customer") {
-      const guestItems = previousUserId.current ? [] : snapshotRef.current.cartItems;
+      const guestItems =
+        sessionRestored || previousUserId.current
+          ? []
+          : snapshotRef.current.cartItems;
       previousUserId.current = user.id;
-      void api.cart.merge(guestItems)
+      if (sessionRestored) {
+        setSnapshot((current) => ({ ...current, cartItems: [] }));
+      }
+
+      const syncCart = sessionRestored
+        ? api.cart.get().then(({ items }) => ({ items, removedProductIds: [] }))
+        : api.cart.merge(guestItems);
+      void syncCart
         .then(({ items, removedProductIds = [] }) => {
           if (previousUserId.current === user.id) {
             setSnapshot((current) => ({ ...current, cartItems: items }));
@@ -107,7 +126,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       previousUserId.current = null;
       setSnapshot((current) => ({ ...current, cartItems: [] }));
     }
-  }, [user?.id, user?.role]);
+  }, [user?.id, user?.role, authLoading, sessionRestored]);
 
   const addToCart = async (productId: string, quantity = 1) => {
     if (user && user.role !== "customer") {
