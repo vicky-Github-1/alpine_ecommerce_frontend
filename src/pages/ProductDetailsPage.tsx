@@ -210,8 +210,9 @@ const ProductDetailsPage = () => {
             <button
               type="button"
               disabled={!product.inStock}
-              onClick={() => {
-                addToCart(product._id, quantity);
+              onClick={async () => {
+                const addedToCart = await addToCart(product._id, quantity);
+                if (!addedToCart) return;
                 setAdded(true);
                 toast.success(`${product.name} added to cart.`);
               }}

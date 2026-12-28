@@ -11,7 +11,7 @@ export interface StoreSnapshot {
 }
 
 export interface StoreContextValue extends StoreSnapshot {
-  addToCart: (productId: string, quantity?: number) => Promise<void>;
+  addToCart: (productId: string, quantity?: number) => Promise<boolean>;
   setCartQuantity: (productId: string, quantity: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
   toggleWishlist: (productId: string) => void;

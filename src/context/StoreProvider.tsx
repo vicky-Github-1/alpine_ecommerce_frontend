@@ -131,26 +131,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const addToCart = async (productId: string, quantity = 1) => {
     if (user && user.role !== "customer") {
       toast.error("A customer account is required to use the cart.");
-      return;
+      return false;
     }
     const product = products.find((item) => item._id === productId);
     if (!product || !product.inStock) {
       toast.error("This product is unavailable.");
-      return;
+      return false;
     }
 
     const amount = Math.min(10, Math.max(1, Math.floor(quantity)));
     if (user?.role === "customer") {
       try {
         const { items } = await api.cart.add(productId, amount);
-        if (previousUserId.current === user.id) {
-          setSnapshot((current) => ({ ...current, cartItems: items }));
-        }
+        if (previousUserId.current !== user.id) return false;
+        setSnapshot((current) => ({ ...current, cartItems: items }));
+        return true;
       } catch (error) {
         console.error("Unable to add this item to the account cart.", error);
         toast.error(error instanceof Error ? error.message : "Could not update your cart.");
+        return false;
       }
-      return;
     }
 
     setSnapshot((current) => {
@@ -169,6 +169,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           : [...current.cartItems, { productId, quantity: amount }],
       };
     });
+    return true;
   };
 
   const setCartQuantity = async (productId: string, quantity: number) => {

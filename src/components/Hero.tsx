@@ -231,10 +231,11 @@ const Hero = () => {
             </p>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 const featuredProduct = products[0];
                 if (!featuredProduct) return;
-                addToCart(featuredProduct._id);
+                const addedToCart = await addToCart(featuredProduct._id);
+                if (!addedToCart) return;
                 setFeaturedAdded(true);
                 toast.success(`${featuredProduct.name} added to cart.`);
               }}

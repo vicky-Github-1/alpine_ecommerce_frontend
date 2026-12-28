@@ -223,8 +223,9 @@ const CartDrawer = ({ open, onClose, onCheckout }: CartDrawerProps) => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        addToCart(product._id);
+                      onClick={async () => {
+                        const addedToCart = await addToCart(product._id);
+                        if (!addedToCart) return;
                         toast.success(`${product.name} added to cart.`);
                       }}
                       className="rounded-full border border-[#063d32]/20 px-3 py-1.5 text-xs font-semibold text-[#063d32] transition hover:bg-[#063d32] hover:text-white"
