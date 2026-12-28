@@ -1,0 +1,114 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", sans-serif;
+  --font-serif: "Playfair Display", serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: "DM Sans", sans-serif;
+  background: #fbfaf6;
+}
+
+button, a {
+  cursor: pointer;
+}
+
+.announcement-marquee {
+  overflow: hidden;
+}
+
+.announcement-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: announcement-marquee-scroll 28s linear infinite;
+  animation-delay: -14s;
+}
+
+.announcement-marquee-group {
+  display: flex;
+  flex: 0 0 max-content;
+  align-items: center;
+  justify-content: space-around;
+  gap: 1.5rem;
+  min-width: 100vw;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}
+
+@keyframes announcement-marquee-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-marquee-track {
+    width: 100%;
+    animation: none;
+    justify-content: center;
+  }
+
+  .announcement-marquee-group[aria-hidden="true"] {
+    display: none;
+  }
+
+  .announcement-marquee-group:first-child {
+    width: 100%;
+    min-width: 0;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1rem;
+    white-space: normal;
+  }
+}
+
+/* Success notification */
+.Toastify__toast--success {
+  background: #fbfaf6 !important;
+  color: #063d32 !important;
+}
+
+/* Error notification */
+.Toastify__toast--error {
+  background: #fbfaf6 !important;
+  color: #bb0707 !important;
+}
+
+/* Warning notification */
+.Toastify__toast--warning {
+  background: #fbfaf6 !important;
+  color: #063d32 !important;
+}
+
+/* Info notification */
+.Toastify__toast--info {
+  background: #fbfaf6 !important;
+  color: #063d32 !important;
+}
+
+/* Progress bar */
+.Toastify__progress-bar {
+  background: #063d32 !important;
+}
+
+.Toastify__toast--error .Toastify__progress-bar {
+  background: #bb0707 !important;
+}
+
+/* Close button */
+.Toastify__close-button {
+  color: #063d32 !important;
+}

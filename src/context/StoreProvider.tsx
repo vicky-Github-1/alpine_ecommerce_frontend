@@ -1,0 +1,239 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { toast } from "react-toastify";
+import { api } from "../api/client";
+import { useAuth } from "./auth";
+import { useProducts } from "./products";
+import { StoreContext, type StoreSnapshot } from "./store";
+
+const STORAGE_KEY = "viva-store";
+
+function isStoreSnapshot(value: unknown): value is StoreSnapshot {
+  if (typeof value !== "object" || value === null) return false;
+  if (!("cartItems" in value) || !("wishlistIds" in value)) return false;
+
+  return (
+    Array.isArray(value.cartItems) &&
+    value.cartItems.every(
+      (item: unknown) =>
+        typeof item === "object" &&
+        item !== null &&
+        "productId" in item &&
+        "quantity" in item &&
+        typeof item.productId === "string" &&
+        /^[a-f\d]{24}$/i.test(item.productId) &&
+        typeof item.quantity === "number" &&
+        Number.isInteger(item.quantity),
+    ) &&
+    Array.isArray(value.wishlistIds) &&
+    value.wishlistIds.every(
+      (id: unknown) => typeof id === "string" && /^[a-f\d]{24}$/i.test(id),
+    )
+  );
+}
+
+function readStoreSnapshot(): StoreSnapshot {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (!saved) return { cartItems: [], wishlistIds: [] };
+
+    const parsed: unknown = JSON.parse(saved);
+    if (!isStoreSnapshot(parsed)) {
+      throw new Error("Saved storefront data has an invalid shape.");
+    }
+
+    return {
+      cartItems: parsed.cartItems
+        .map((item) => ({
+          productId: item.productId,
+          quantity: Math.min(10, Math.max(1, item.quantity)),
+        })),
+      wishlistIds: [...new Set(parsed.wishlistIds)],
+    };
+  } catch (error) {
+    console.error("Unable to read saved storefront data.", error);
+    return { cartItems: [], wishlistIds: [] };
+  }
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const products = useProducts();
+  const { user } = useAuth();
+  const [snapshot, setSnapshot] = useState(readStoreSnapshot);
+  const previousUserId = useRef<string | null>(null);
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
+  const productIds = new Set(products.map((product) => product._id));
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    } catch (error) {
+      console.error("Unable to save storefront data.", error);
+    }
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (user?.role === "customer") {
+      const guestItems = previousUserId.current ? [] : snapshotRef.current.cartItems;
+      previousUserId.current = user.id;
+      void api.cart.merge(guestItems)
+        .then(({ items }) => {
+          if (previousUserId.current === user.id) {
+            setSnapshot((current) => ({ ...current, cartItems: items }));
+          }
+        })
+        .catch((error: unknown) => {
+          console.error("Unable to synchronize the cart with your account.", error);
+          toast.error("Could not sync your cart. Please try again.");
+        });
+      return;
+    }
+
+    if (user?.role === "admin") {
+      previousUserId.current = null;
+      setSnapshot((current) => ({ ...current, cartItems: [] }));
+      return;
+    }
+
+    if (previousUserId.current) {
+      previousUserId.current = null;
+      setSnapshot((current) => ({ ...current, cartItems: [] }));
+    }
+  }, [user?.id, user?.role]);
+
+  const addToCart = async (productId: string, quantity = 1) => {
+    if (user && user.role !== "customer") {
+      toast.error("A customer account is required to use the cart.");
+      return;
+    }
+    const product = products.find((item) => item._id === productId);
+    if (!product || !product.inStock) {
+      toast.error("This product is unavailable.");
+      return;
+    }
+
+    const amount = Math.min(10, Math.max(1, Math.floor(quantity)));
+    if (user?.role === "customer") {
+      try {
+        const { items } = await api.cart.add(productId, amount);
+        if (previousUserId.current === user.id) {
+          setSnapshot((current) => ({ ...current, cartItems: items }));
+        }
+      } catch (error) {
+        console.error("Unable to add this item to the account cart.", error);
+        toast.error(error instanceof Error ? error.message : "Could not update your cart.");
+      }
+      return;
+    }
+
+    setSnapshot((current) => {
+      const existing = current.cartItems.find(
+        (item) => item.productId === productId,
+      );
+
+      return {
+        ...current,
+        cartItems: existing
+          ? current.cartItems.map((item) =>
+              item.productId === productId
+                ? { ...item, quantity: Math.min(10, item.quantity + amount) }
+                : item,
+            )
+          : [...current.cartItems, { productId, quantity: amount }],
+      };
+    });
+  };
+
+  const setCartQuantity = async (productId: string, quantity: number) => {
+    if (user && user.role !== "customer") return;
+    const safeQuantity = Math.min(10, Math.max(1, Math.floor(quantity)));
+    if (user?.role === "customer") {
+      try {
+        const { items } = await api.cart.setQuantity(productId, safeQuantity);
+        if (previousUserId.current === user.id) {
+          setSnapshot((current) => ({ ...current, cartItems: items }));
+        }
+      } catch (error) {
+        console.error("Unable to update the account cart quantity.", error);
+        toast.error(error instanceof Error ? error.message : "Could not update quantity.");
+      }
+      return;
+    }
+
+    setSnapshot((current) => ({
+      ...current,
+      cartItems: current.cartItems.map((item) =>
+        item.productId === productId
+          ? { ...item, quantity: safeQuantity }
+          : item,
+      ),
+    }));
+  };
+
+  const removeFromCart = async (productId: string) => {
+    if (user && user.role !== "customer") return;
+    if (user?.role === "customer") {
+      try {
+        const { items } = await api.cart.remove(productId);
+        if (previousUserId.current === user.id) {
+          setSnapshot((current) => ({ ...current, cartItems: items }));
+        }
+      } catch (error) {
+        console.error("Unable to remove the account cart item.", error);
+        toast.error(error instanceof Error ? error.message : "Could not remove this item.");
+      }
+      return;
+    }
+
+    setSnapshot((current) => ({
+      ...current,
+      cartItems: current.cartItems.filter(
+        (item) => item.productId !== productId,
+      ),
+    }));
+  };
+
+  const toggleWishlist = (productId: string) => {
+    if (!productIds.has(productId)) return;
+
+    setSnapshot((current) => ({
+      ...current,
+      wishlistIds: current.wishlistIds.includes(productId)
+        ? current.wishlistIds.filter((id) => id !== productId)
+        : [...current.wishlistIds, productId],
+    }));
+  };
+
+  const refreshCart = async () => {
+    if (user?.role !== "customer") return;
+    try {
+      const { items } = await api.cart.get();
+      if (previousUserId.current === user.id) {
+        setSnapshot((current) => ({ ...current, cartItems: items }));
+      }
+    } catch (error) {
+      console.error("Unable to refresh the account cart.", error);
+      toast.error("Your order was placed, but the cart could not be refreshed.");
+    }
+  };
+
+  return (
+    <StoreContext.Provider
+      value={{
+        ...snapshot,
+        addToCart,
+        setCartQuantity,
+        removeFromCart,
+        toggleWishlist,
+        refreshCart,
+      }}
+    >
+      {children}
+    </StoreContext.Provider>
+  );
+}
