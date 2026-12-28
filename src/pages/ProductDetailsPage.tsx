@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronRight, Heart, Minus, Plus, RotateCcw, ShieldCheck, ShoppingBag, Star, Truck, X, ZoomIn } from "lucide-react";
-import { useProducts, useProductsStatus } from "../context/products";
+import { useProducts } from "../context/products";
 import ProductCard from "../components/ProductCard";
 import { useStore } from "../context/store";
 import { toast } from "react-toastify";
 import LoadingSpinner from "../components/LoadingSpinner";
+import { api, type ApiProduct } from "../api/client";
 
 interface CustomerReview {
   id: string;
@@ -44,10 +45,13 @@ const field = "mt-1.5 w-full rounded-lg border border-[#063d32]/15 bg-white px-3
 
 const ProductDetailsPage = () => {
   const products = useProducts();
-  const { loading: productsLoading, error: productsError, retry: retryProducts } = useProductsStatus();
   const { id } = useParams();
   const navigate = useNavigate();
-  const product = products.find((p) => p._id === id);
+  const [loadedProduct, setLoadedProduct] = useState<{ id: string; product: ApiProduct } | null>(null);
+  const [detailLoading, setDetailLoading] = useState(true);
+  const [detailError, setDetailError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
+  const product = loadedProduct && loadedProduct.id === id ? loadedProduct.product : undefined;
   const productId = product?._id;
   const [image, setImage] = useState(0);
   const [preview, setPreview] = useState(false);
@@ -66,6 +70,36 @@ const ProductDetailsPage = () => {
   const previousCartProductId = useRef<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    if (!id) {
+      setDetailLoading(false);
+      setDetailError("Product ID is missing.");
+      return () => {
+        active = false;
+      };
+    }
+
+    setDetailLoading(true);
+    setDetailError("");
+    api.products.getById(id)
+      .then(({ product: currentProduct }) => {
+        if (active) setLoadedProduct({ id, product: currentProduct });
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return;
+        console.error("Unable to load product details.", loadError);
+        setDetailError(loadError instanceof Error ? loadError.message : "Product could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, retryKey]);
+
+  useEffect(() => {
     setImage(0);
     setQuantity(1);
     setPreview(false);
@@ -81,7 +115,7 @@ const ProductDetailsPage = () => {
       setQuantity(cartQuantity);
       previousCartProductId.current = productId;
     } else if (previousCartProductId.current === productId) {
-      setQuantity(0);
+      setQuantity(1);
       previousCartProductId.current = null;
     } else if (previousCartProductId.current !== productId) {
       previousCartProductId.current = null;
@@ -89,17 +123,18 @@ const ProductDetailsPage = () => {
   }, [productId, cartQuantity]);
 
   if (!product) {
+    const loadingCurrentProduct = Boolean(id) && (detailLoading || loadedProduct?.id !== id);
     return (
       <main className="flex min-h-[60vh] flex-col items-center justify-center gap-5 px-4 text-center">
-        {productsLoading ? (
+        {loadingCurrentProduct ? (
           <>
             <LoadingSpinner size={30} label="Loading product" />
             <p className="text-sm text-gray-500">Loading product...</p>
           </>
-        ) : productsError ? (
+        ) : detailError ? (
           <>
-            <p className="text-sm text-red-700">{productsError}</p>
-            <button type="button" onClick={retryProducts} className="rounded-full bg-[#063d32] px-7 py-3 text-sm text-white">
+            <p className="text-sm text-red-700">{detailError}</p>
+            <button type="button" onClick={() => setRetryKey((current) => current + 1)} className="rounded-full bg-[#063d32] px-7 py-3 text-sm text-white">
               Try again
             </button>
           </>

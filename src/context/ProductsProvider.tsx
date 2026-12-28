@@ -12,7 +12,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     let active = true;
     setLoading(true);
     setError(null);
-    api.products()
+    api.products.list()
       .then(({ products: currentProducts }) => {
         if (active) setProducts(currentProducts);
       })

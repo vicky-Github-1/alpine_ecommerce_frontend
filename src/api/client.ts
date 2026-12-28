@@ -59,6 +59,23 @@ export interface ApiProduct {
   faqs: { question: string; answer: string }[];
 }
 
+const productRequestsById = new Map<string, Promise<{ product: ApiProduct }>>();
+
+function getProductById(id: string): Promise<{ product: ApiProduct }> {
+  const pendingRequest = productRequestsById.get(id);
+  if (pendingRequest) return pendingRequest;
+
+  const requestPromise = request<{ product: ApiProduct }>(
+    `/products/${encodeURIComponent(id)}`,
+  ).finally(() => {
+    if (productRequestsById.get(id) === requestPromise) {
+      productRequestsById.delete(id);
+    }
+  });
+  productRequestsById.set(id, requestPromise);
+  return requestPromise;
+}
+
 export interface ApiCartItem {
   productId: string;
   quantity: number;
@@ -106,7 +123,10 @@ export const api = {
       }),
     logout: () => request<{ message: string }>("/auth/logout", { method: "POST" }),
   },
-  products: () => request<{ products: ApiProduct[] }>("/products"),
+  products: {
+    list: () => request<{ products: ApiProduct[] }>("/products"),
+    getById: getProductById,
+  },
   cart: {
     get: () => request<{ items: ApiCartItem[] }>("/cart"),
     merge: (items: ApiCartItem[]) =>
