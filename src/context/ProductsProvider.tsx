@@ -7,25 +7,23 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    const refreshProducts = () => {
-      void api.products()
-        .then(({ products: currentProducts }) => {
-          if (active) setProducts(currentProducts);
-        })
-        .catch((error: unknown) => {
-          console.error("Unable to refresh products from the API.", error);
-        });
-    };
 
-    refreshProducts();
-    window.addEventListener("focus", refreshProducts);
-    const intervalId = window.setInterval(refreshProducts, 60_000);
+    api.products()
+      .then(({ products: currentProducts }) => {
+        if (active) setProducts(currentProducts);
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to fetch products.", error);
+      });
+
     return () => {
       active = false;
-      window.removeEventListener("focus", refreshProducts);
-      window.clearInterval(intervalId);
     };
   }, []);
 
-  return <ProductsContext.Provider value={products}>{children}</ProductsContext.Provider>;
+  return (
+    <ProductsContext.Provider value={products}>
+      {children}
+    </ProductsContext.Provider>
+  );
 }
