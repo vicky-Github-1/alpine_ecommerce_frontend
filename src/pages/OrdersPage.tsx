@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, CircleAlert, Clock3, PackageCheck, RefreshCw, ShoppingBag, Truck } from "lucide-react";
+import { toast } from "react-toastify";
 import { api, type ApiOrder } from "../api/client";
 import { useAuth } from "../context/auth";
 
@@ -17,8 +18,19 @@ const orderStatusLabel = (status: ApiOrder["status"]) => ({
   delivered: "Delivered",
 })[status];
 
-function OrderCard({ order }: { order: ApiOrder }) {
+function OrderCard({
+  order,
+  onCancel,
+  cancelling,
+}: {
+  order: ApiOrder;
+  onCancel: (orderId: string) => void;
+  cancelling: boolean;
+}) {
   const awaitingPayment = order.payment.platform === "Razorpay" && order.payment.status !== "paid";
+  const cancelled = order.payment.platform === "Razorpay" && order.payment.status === "cancelled";
+  const canCancel = order.payment.platform === "Razorpay" &&
+    (order.payment.status === "created" || order.payment.status === "failed");
   const activeStep = awaitingPayment ? -1 : order.status === "pending" ? 0 : order.status === "accepted" ? 1 : 2;
   const progress = activeStep < 0 ? 0 : activeStep === 0 ? 0 : activeStep === 1 ? 50 : 100;
 
@@ -33,9 +45,13 @@ function OrderCard({ order }: { order: ApiOrder }) {
           </p>
         </div>
         <span className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${
-          order.status === "delivered" ? "bg-emerald-50 text-emerald-800" : "bg-[#eef2e9] text-[#063d32]"
+          cancelled
+            ? "bg-red-50 text-red-800"
+            : order.status === "delivered"
+              ? "bg-emerald-50 text-emerald-800"
+              : "bg-[#eef2e9] text-[#063d32]"
         }`}>
-          {orderStatusLabel(order.status)}
+          {cancelled ? "Cancelled" : orderStatusLabel(order.status)}
         </span>
       </header>
 
@@ -46,7 +62,11 @@ function OrderCard({ order }: { order: ApiOrder }) {
             : "border-amber-100 bg-amber-50 text-amber-900"
         }`}>
           <CircleAlert size={17} className="mt-0.5 shrink-0" />
-          <p>Payment {order.payment.status}. Delivery updates begin after payment is confirmed.</p>
+          <p>
+            {cancelled
+              ? "This order was cancelled before payment was completed."
+              : `Payment ${order.payment.status}. Delivery updates begin after payment is confirmed.`}
+          </p>
         </div>
       )}
 
@@ -107,14 +127,28 @@ function OrderCard({ order }: { order: ApiOrder }) {
             <p className="mt-2 text-xs capitalize text-gray-500">
               {order.payment.platform === "COD" ? "Cash on delivery" : `Razorpay · ${order.payment.status}`}
             </p>
-            <p className="mt-1 text-xs text-gray-500">Delivery: {orderStatusLabel(order.status)}</p>
+            <p className="mt-1 text-xs text-gray-500">
+              {cancelled ? "Order cancelled" : `Delivery: ${orderStatusLabel(order.status)}`}
+            </p>
           </div>
-          <Link
-            to={`/order-confirmation/${encodeURIComponent(order.reference)}`}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#063d32]/20 px-4 py-2.5 text-sm font-semibold text-[#063d32] transition hover:bg-[#eef2e9]"
-          >
-            Order details <Clock3 size={15} />
-          </Link>
+          <div className="flex flex-col gap-2">
+            <Link
+              to={`/order-confirmation/${encodeURIComponent(order.reference)}`}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#063d32]/20 px-4 py-2.5 text-sm font-semibold text-[#063d32] transition hover:bg-[#eef2e9]"
+            >
+              Order details <Clock3 size={15} />
+            </Link>
+            {canCancel && (
+              <button
+                type="button"
+                onClick={() => onCancel(order.id)}
+                disabled={cancelling}
+                className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {cancelling ? "Cancelling..." : "Cancel order"}
+              </button>
+            )}
+          </div>
         </aside>
       </div>
     </article>
@@ -127,6 +161,24 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+
+  const cancelOrder = async (orderId: string) => {
+    if (!window.confirm("Cancel this unpaid online order?")) return;
+    setCancellingOrderId(orderId);
+    try {
+      const { order: updatedOrder } = await api.orders.cancelPayment(orderId);
+      setOrders((currentOrders) =>
+        currentOrders.map((order) => order.id === updatedOrder.id ? updatedOrder : order),
+      );
+      toast.success("Order cancelled.");
+    } catch (cancelError) {
+      console.error("Unable to cancel this order.", cancelError);
+      toast.error(cancelError instanceof Error ? cancelError.message : "Could not cancel this order.");
+    } finally {
+      setCancellingOrderId(null);
+    }
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -230,7 +282,14 @@ export default function OrdersPage() {
         ) : (
           <div className="space-y-5">
             {error && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Could not refresh order status: {error}</p>}
-            {orders.map((order) => <OrderCard key={order.id} order={order} />)}
+            {orders.map((order) => (
+              <OrderCard
+                key={order.id}
+                order={order}
+                onCancel={cancelOrder}
+                cancelling={cancellingOrderId === order.id}
+              />
+            ))}
           </div>
         )}
       </div>
