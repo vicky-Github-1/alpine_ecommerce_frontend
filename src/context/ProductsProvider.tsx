@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, type ApiProduct } from "../api/client";
 import { ProductsContext, ProductsStatusContext } from "./products";
 
@@ -7,6 +7,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const retry = useCallback(() => setRefreshKey((current) => current + 1), []);
 
   useEffect(() => {
     let active = true;
@@ -33,7 +34,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   return (
     <ProductsStatusContext.Provider
-      value={{ loading, error, retry: () => setRefreshKey((current) => current + 1) }}
+      value={{ loading, error, retry }}
     >
       <ProductsContext.Provider value={products}>
         {children}

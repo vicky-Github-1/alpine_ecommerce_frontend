@@ -1,7 +1,6 @@
+
 import { createContext, useContext } from "react";
 import type { ApiUser } from "../api/client";
-
-export const AUTH_SESSION_KEY = "viva-authenticated";
 
 export interface AuthContextValue {
   user: ApiUser | null;
@@ -19,6 +18,10 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function useAuth() {
   const auth = useContext(AuthContext);
-  if (!auth) throw new Error("useAuth must be used within an AuthProvider.");
+
+  if (!auth) {
+    throw new Error("useAuth must be used within an AuthProvider.");
+  }
+
   return auth;
 }

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -14,6 +14,7 @@ import ProductsPage from "./pages/ProductsPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrderConfirmationPage from "./pages/OrderConfirmationPage";
 import OrdersPage from "./pages/OrdersPage";
+import { useProductsStatus } from "./context/products";
 function ScrollToRouteTarget() {
   const { pathname, hash } = useLocation();
 
@@ -30,6 +31,19 @@ function ScrollToRouteTarget() {
 }
 
 function App() {
+  const { pathname } = useLocation();
+  const { retry: refreshProducts } = useProductsStatus();
+  const previousPath = useRef(pathname);
+
+  useEffect(() => {
+    const returnedToProductList =
+      /^\/products\/[^/]+\/?$/.test(previousPath.current) &&
+      (pathname === "/" || pathname === "/products" || pathname.startsWith("/category/"));
+
+    if (returnedToProductList) refreshProducts();
+    previousPath.current = pathname;
+  }, [pathname, refreshProducts]);
+
   return (
     <div className="min-h-screen bg-[#fbfaf6]">
       <ScrollToRouteTarget />
