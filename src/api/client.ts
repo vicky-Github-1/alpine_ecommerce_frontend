@@ -1,4 +1,5 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? "/api";
+const configuredApiBaseUrl = import.meta.env.VITE_API_URL?.trim();
+const API_BASE_URL = (configuredApiBaseUrl || "/api").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(
@@ -109,7 +110,7 @@ export const api = {
   cart: {
     get: () => request<{ items: ApiCartItem[] }>("/cart"),
     merge: (items: ApiCartItem[]) =>
-      request<{ items: ApiCartItem[] }>("/cart/merge", {
+      request<{ items: ApiCartItem[]; removedProductIds: string[] }>("/cart/merge", {
         method: "POST",
         body: JSON.stringify({ items }),
       }),

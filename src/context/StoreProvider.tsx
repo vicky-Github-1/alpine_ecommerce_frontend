@@ -82,9 +82,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const guestItems = previousUserId.current ? [] : snapshotRef.current.cartItems;
       previousUserId.current = user.id;
       void api.cart.merge(guestItems)
-        .then(({ items }) => {
+        .then(({ items, removedProductIds = [] }) => {
           if (previousUserId.current === user.id) {
             setSnapshot((current) => ({ ...current, cartItems: items }));
+            if (removedProductIds.length > 0) {
+              toast.info("Unavailable products were removed from your saved cart.");
+            }
           }
         })
         .catch((error: unknown) => {
