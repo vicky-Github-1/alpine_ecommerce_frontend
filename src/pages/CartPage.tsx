@@ -1,12 +1,14 @@
 import { Link } from "react-router-dom";
-import { Minus, Plus, Trash2 } from "lucide-react";
-import { useProducts } from "../context/products";
+import { Minus, Plus } from "lucide-react";
+import { useProducts, useProductsStatus } from "../context/products";
 import { useStore } from "../context/store";
 import { toast } from "react-toastify";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 const CartPage = () => {
   const products = useProducts();
-  const { cartItems, setCartQuantity, removeFromCart } = useStore();
+  const { loading: productsLoading, error: productsError, retry: retryProducts } = useProductsStatus();
+  const { cartItems, cartOperations, setCartQuantity, removeFromCart } = useStore();
   const items = cartItems.flatMap((cartItem) => {
     const product = products.find((item) => item._id === cartItem.productId);
     return product ? [{ product, quantity: cartItem.quantity }] : [];
@@ -23,6 +25,26 @@ const CartPage = () => {
   );
   const shipping = total >= 4999 || total === 0 ? 0 : 199;
   const finalTotal = total + shipping;
+
+  if (productsLoading) {
+    return (
+      <main className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-sm text-gray-500">
+        <LoadingSpinner size={26} label="Loading cart products" />
+        Loading your cart...
+      </main>
+    );
+  }
+
+  if (productsError && products.length === 0) {
+    return (
+      <main className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center">
+        <p className="text-sm text-red-700">{productsError}</p>
+        <button type="button" onClick={retryProducts} className="rounded-full bg-[#063d32] px-7 py-3 text-sm text-white">
+          Try again
+        </button>
+      </main>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -46,11 +68,13 @@ const CartPage = () => {
       <h1 className="mb-8 font-serif text-4xl text-[#063d32]">Your Bag</h1>
       <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
         <ul className="divide-y divide-gray-200">
-          {items.map(({ product, quantity }) => (
-            <li
-              key={product._id}
-              className="flex gap-4 py-5 first:pt-0 sm:gap-6"
-            >
+          {items.map(({ product, quantity }) => {
+            const operation = cartOperations[product._id];
+            return (
+              <li
+                key={product._id}
+                className="flex gap-4 py-5 first:pt-0 sm:gap-6"
+              >
               <Link
                 to={`/products/${product._id}`}
                 className="h-28 w-24 shrink-0 overflow-hidden rounded-xl bg-[#f0eee7] sm:h-32 sm:w-28"
@@ -79,27 +103,31 @@ const CartPage = () => {
                     <button
                       type="button"
                       aria-label={`Decrease ${product.name} quantity`}
+                      disabled={Boolean(operation)}
                       onClick={() => {
                         if (quantity === 1) {
-                          removeFromCart(product._id);
-                          toast.info(`${product.name} removed from cart.`);
+                          void removeFromCart(product._id).then((removed) => {
+                            if (removed) toast.info(`${product.name} removed from cart.`);
+                          });
                           return;
                         }
-                        setCartQuantity(product._id, quantity - 1);
+                        void setCartQuantity(product._id, quantity - 1);
                       }}
-                      className="p-2 text-[#063d32]"
+                      className="p-2 text-[#063d32] disabled:opacity-40"
                     >
-                      {quantity === 1 ? <Trash2 size={15} /> : <Minus size={15} />}
+                      {operation === "decreasing" || operation === "removing"
+                        ? <LoadingSpinner size={15} label="Updating cart" />
+                        : <Minus size={15} />}
                     </button>
                     <span className="w-8 text-center text-sm">{quantity}</span>
                     <button
                       type="button"
                       aria-label={`Increase ${product.name} quantity`}
-                      disabled={quantity >= 10}
-                      onClick={() => setCartQuantity(product._id, quantity + 1)}
+                      disabled={quantity >= 10 || Boolean(operation)}
+                      onClick={() => void setCartQuantity(product._id, quantity + 1)}
                       className="p-2 text-[#063d32] disabled:opacity-40"
                     >
-                      <Plus size={15} />
+                      {operation === "increasing" ? <LoadingSpinner size={15} label="Updating quantity" /> : <Plus size={15} />}
                     </button>
                   </div>
                   <p className="w-24 text-right text-sm font-semibold text-[#063d32]">
@@ -108,7 +136,8 @@ const CartPage = () => {
                 </div>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
 
         <aside className="h-fit rounded-2xl bg-white p-6 shadow-sm">

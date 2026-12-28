@@ -4,6 +4,7 @@ import { Check, Clock3, Copy, X } from "lucide-react";
 import { api, type ApiOrder } from "../api/client";
 import { useAuth } from "../context/auth";
 import { useProducts } from "../context/products";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const card = "rounded-2xl border border-[#063d32]/10 bg-white p-5 sm:p-6";
@@ -46,7 +47,12 @@ const OrderConfirmationPage = () => {
   }, [reference, user]);
 
   if (loading) {
-    return <main className="flex min-h-[50vh] items-center justify-center text-sm text-gray-500">Loading your order...</main>;
+    return (
+      <main className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-sm text-gray-500">
+        <LoadingSpinner size={26} label="Loading your order" />
+        Loading your order...
+      </main>
+    );
   }
 
   if (!order) {

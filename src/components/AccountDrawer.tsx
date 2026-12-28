@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { Link } from "react-router-dom";
 import { api, type ApiOrder } from "../api/client";
 import { useAuth } from "../context/auth";
+import LoadingSpinner from "./LoadingSpinner";
 
 type AccountMode = "login" | "register" | "forgot";
 
@@ -22,8 +23,12 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orders, setOrders] = useState<ApiOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const submissionLock = useRef(false);
+  const logoutLock = useRef(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const { user, login, register, logout, hideAccount } = useAuth();
+  const { user, loading: authLoading, login, register, logout, hideAccount } = useAuth();
 
   const isRegister = mode === "register";
   const isForgot = mode === "forgot";
@@ -52,9 +57,11 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
   useEffect(() => {
     if (!open || user?.role !== "customer") {
       setOrders([]);
+      setOrdersLoading(false);
       return;
     }
     let active = true;
+    setOrdersLoading(true);
     const loadOrders = () => {
       void api.orders.list()
         .then(({ orders: currentOrders }) => {
@@ -62,6 +69,9 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
         })
         .catch((loadError: unknown) => {
           console.error("Unable to load customer orders.", loadError);
+        })
+        .finally(() => {
+          if (active) setOrdersLoading(false);
         });
     };
     loadOrders();
@@ -93,7 +103,9 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
       setError("Password recovery is not configured yet. Please contact support.");
       return;
     }
+    if (submissionLock.current) return;
 
+    submissionLock.current = true;
     setIsSubmitting(true);
     try {
       if (isRegister) await register(name, email, password);
@@ -104,7 +116,24 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
       setError(message);
       toast.error(message);
     } finally {
+      submissionLock.current = false;
       setIsSubmitting(false);
+    }
+  };
+
+  const signOut = async () => {
+    if (logoutLock.current) return;
+    logoutLock.current = true;
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      toast.success("You have been signed out.");
+    } catch (logoutError) {
+      const message = logoutError instanceof Error ? logoutError.message : "Unable to sign out.";
+      toast.error(message);
+    } finally {
+      logoutLock.current = false;
+      setIsLoggingOut(false);
     }
   };
 
@@ -122,7 +151,12 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7">
           <div className="mx-auto w-full max-w-md">
-            {user ? (
+            {authLoading ? (
+              <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-sm text-gray-500">
+                <LoadingSpinner size={24} label="Checking your account" />
+                <p>Checking your account...</p>
+              </div>
+            ) : user ? (
               <section className="rounded-2xl border border-[#063d32]/10 bg-white p-5 shadow-sm">
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#eef2e9] text-[#063d32]">
                   <UserRound size={26} aria-hidden="true" />
@@ -135,7 +169,12 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
                 {user.role === "customer" && (
                   <section className="mt-7 border-t border-[#063d32]/10 pt-5">
                     <h4 className="font-serif text-lg text-[#063d32]">Your orders</h4>
-                    {orders.length ? (
+                    {ordersLoading ? (
+                      <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
+                        <LoadingSpinner size={15} label="Loading your orders" />
+                        Loading orders...
+                      </div>
+                    ) : orders.length ? (
                       <ul className="mt-2 divide-y divide-[#063d32]/10">
                         {orders.slice(0, 5).map((order) => (
                           <li key={order.id} className="py-3 text-xs">
@@ -170,18 +209,14 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
                 )}
                 <button
                   type="button"
-                  onClick={() => {
-                    void logout()
-                      .then(() => toast.success("You have been signed out."))
-                      .catch((logoutError: unknown) => {
-                        const message = logoutError instanceof Error ? logoutError.message : "Unable to sign out.";
-                        toast.error(message);
-                      });
-                  }}
-                  className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl border border-[#063d32]/15 px-4 py-3 text-sm font-semibold text-[#063d32] transition hover:bg-[#eef2e9]"
+                  onClick={signOut}
+                  disabled={isLoggingOut}
+                  className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl border border-[#063d32]/15 px-4 py-3 text-sm font-semibold text-[#063d32] transition hover:bg-[#eef2e9] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <LogOut size={17} aria-hidden="true" />
-                  Sign out
+                  {isLoggingOut
+                    ? <LoadingSpinner size={17} label="Signing out" />
+                    : <LogOut size={17} aria-hidden="true" />}
+                  {isLoggingOut ? "Signing out..." : "Sign out"}
                 </button>
               </section>
             ) : (
@@ -335,8 +370,9 @@ const AccountDrawer = ({ open, onClose }: AccountDrawerProps) => {
                 disabled={isSubmitting}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#063d32] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#125b48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#063d32]"
               >
+                {isSubmitting && <LoadingSpinner size={17} label="Submitting account form" />}
                 {isSubmitting ? "Please wait..." : isRegister ? "Create account" : isForgot ? "Request help" : "Sign in"}
-                <ArrowRight size={17} aria-hidden="true" />
+                {!isSubmitting && <ArrowRight size={17} aria-hidden="true" />}
               </button>
             </form>
 

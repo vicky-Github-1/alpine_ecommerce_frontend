@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { useAuth } from "../context/auth";
 import { useProducts } from "../context/products";
 import { useStore } from "../context/store";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 interface CheckoutItem {
   productId: string;
@@ -564,7 +565,8 @@ const CheckoutPage = () => {
 
   if (authLoading) {
     return (
-      <main className="flex min-h-[50vh] items-center justify-center px-4 text-sm text-gray-500">
+      <main className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-sm text-gray-500">
+        <LoadingSpinner size={26} label="Checking your account" />
         Checking your account...
       </main>
     );
@@ -659,8 +661,9 @@ const CheckoutPage = () => {
     <button
       type="submit"
       disabled={isPaying}
-      className="flex-1 rounded-xl bg-[#063d32] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#125b48] disabled:opacity-60 sm:flex-none"
+      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#063d32] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#125b48] disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
     >
+      {isPaying && <LoadingSpinner size={16} label="Processing checkout" />}
       {currentStep === 0
         ? "Continue to delivery"
         : currentStep === 1

@@ -10,10 +10,13 @@ export interface StoreSnapshot {
   wishlistIds: string[];
 }
 
+export type CartOperation = "adding" | "increasing" | "decreasing" | "removing";
+
 export interface StoreContextValue extends StoreSnapshot {
+  cartOperations: Record<string, CartOperation>;
   addToCart: (productId: string, quantity?: number) => Promise<boolean>;
-  setCartQuantity: (productId: string, quantity: number) => Promise<void>;
-  removeFromCart: (productId: string) => Promise<void>;
+  setCartQuantity: (productId: string, quantity: number) => Promise<boolean>;
+  removeFromCart: (productId: string) => Promise<boolean>;
   toggleWishlist: (productId: string) => void;
   refreshCart: () => Promise<void>;
 }

@@ -14,6 +14,7 @@ import {
 import { useProducts } from "../context/products";
 import { useStore } from "../context/store";
 import { toast } from "react-toastify";
+import LoadingSpinner from "./LoadingSpinner";
 
 const collections = [
   {
@@ -75,7 +76,9 @@ const Hero = () => {
   const products = useProducts();
   const [activeCollection, setActiveCollection] = useState(collections[0]);
   const [featuredAdded, setFeaturedAdded] = useState(false);
-  const { addToCart } = useStore();
+  const { addToCart, cartOperations } = useStore();
+  const featuredProduct = products[0];
+  const featuredOperation = featuredProduct ? cartOperations[featuredProduct._id] : undefined;
 
   return (
     <section
@@ -232,18 +235,26 @@ const Hero = () => {
             <button
               type="button"
               onClick={async () => {
-                const featuredProduct = products[0];
                 if (!featuredProduct) return;
                 const addedToCart = await addToCart(featuredProduct._id);
                 if (!addedToCart) return;
                 setFeaturedAdded(true);
                 toast.success(`${featuredProduct.name} added to cart.`);
               }}
-              disabled={products.length === 0}
+              disabled={!featuredProduct || featuredOperation === "adding"}
               className="mt-1 inline-flex items-center gap-2 rounded-full border border-[#063d32]/15 bg-[#dce5d2]/50 px-4 py-2.5 text-xs font-semibold text-[#063d32] transition-colors hover:bg-[#dce5d2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#063d32]"
             >
-              {featuredAdded ? "Added to Bag" : "Quick Add Featured"}
-              <Plus size={15} aria-hidden="true" />
+              {featuredOperation === "adding" ? (
+                <>
+                  <LoadingSpinner size={15} label="Adding featured product" />
+                  Adding...
+                </>
+              ) : (
+                <>
+                  {featuredAdded ? "Added to Bag" : "Quick Add Featured"}
+                  <Plus size={15} aria-hidden="true" />
+                </>
+              )}
             </button>
           </div>
 

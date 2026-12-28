@@ -4,6 +4,7 @@ import { Check, CircleAlert, Clock3, PackageCheck, RefreshCw, ShoppingBag, Truck
 import { toast } from "react-toastify";
 import { api, type ApiOrder } from "../api/client";
 import { useAuth } from "../context/auth";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 const steps = [
   { label: "Order placed", icon: ShoppingBag },
@@ -145,6 +146,7 @@ function OrderCard({
                 disabled={cancelling}
                 className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
+                {cancelling && <LoadingSpinner size={15} label="Cancelling order" />}
                 {cancelling ? "Cancelling..." : "Cancel order"}
               </button>
             )}
@@ -241,7 +243,10 @@ export default function OrdersPage() {
         </div>
 
         {authLoading ? (
-          <p className="rounded-2xl bg-white p-8 text-center text-sm text-gray-500">Checking your account...</p>
+          <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl bg-white p-8 text-sm text-gray-500">
+            <LoadingSpinner size={24} label="Checking your account" />
+            <p>Checking your account...</p>
+          </div>
         ) : user?.role !== "customer" ? (
           <section className="rounded-2xl border border-[#063d32]/10 bg-white px-6 py-12 text-center">
             <ShoppingBag size={34} className="mx-auto text-[#9a7750]" />
@@ -260,7 +265,10 @@ export default function OrdersPage() {
             )}
           </section>
         ) : loading && orders.length === 0 ? (
-          <p className="rounded-2xl bg-white p-8 text-center text-sm text-gray-500">Loading your orders...</p>
+          <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl bg-white p-8 text-sm text-gray-500">
+            <LoadingSpinner size={24} label="Loading your orders" />
+            <p>Loading your orders...</p>
+          </div>
         ) : error && orders.length === 0 ? (
           <section className="rounded-2xl border border-red-100 bg-white px-6 py-12 text-center">
             <CircleAlert size={30} className="mx-auto text-red-700" />

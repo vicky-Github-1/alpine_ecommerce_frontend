@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronRight, Heart, Minus, Plus, RotateCcw, ShieldCheck, ShoppingBag, Star, Truck, X, ZoomIn } from "lucide-react";
-import { useProducts } from "../context/products";
+import { useProducts, useProductsStatus } from "../context/products";
 import ProductCard from "../components/ProductCard";
 import { useStore } from "../context/store";
 import { toast } from "react-toastify";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 interface CustomerReview {
   id: string;
@@ -43,9 +44,11 @@ const field = "mt-1.5 w-full rounded-lg border border-[#063d32]/15 bg-white px-3
 
 const ProductDetailsPage = () => {
   const products = useProducts();
+  const { loading: productsLoading, error: productsError, retry: retryProducts } = useProductsStatus();
   const { id } = useParams();
   const navigate = useNavigate();
   const product = products.find((p) => p._id === id);
+  const productId = product?._id;
   const [image, setImage] = useState(0);
   const [preview, setPreview] = useState(false);
   const [quantity, setQuantity] = useState(1);
@@ -57,7 +60,10 @@ const ProductDetailsPage = () => {
   const [rating, setRating] = useState(5);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
-  const { cartItems, addToCart, setCartQuantity, wishlistIds, toggleWishlist } = useStore();
+  const { cartItems, cartOperations, addToCart, removeFromCart, setCartQuantity, wishlistIds, toggleWishlist } = useStore();
+  const cartItem = cartItems.find((item) => item.productId === productId);
+  const cartQuantity = cartItem?.quantity;
+  const previousCartProductId = useRef<string | null>(null);
 
   useEffect(() => {
     setImage(0);
@@ -66,22 +72,51 @@ const ProductDetailsPage = () => {
     setOpenFaq(0);
     setShowForm(false);
     setFilter(null);
-    setReviews(product ? readReviews(product._id) : []);
-  }, [id, product]);
+    setReviews(productId ? readReviews(productId) : []);
+  }, [id, productId]);
+
+  useEffect(() => {
+    if (!productId) return;
+    if (cartQuantity !== undefined) {
+      setQuantity(cartQuantity);
+      previousCartProductId.current = productId;
+    } else if (previousCartProductId.current === productId) {
+      setQuantity(0);
+      previousCartProductId.current = null;
+    } else if (previousCartProductId.current !== productId) {
+      previousCartProductId.current = null;
+    }
+  }, [productId, cartQuantity]);
 
   if (!product) {
     return (
       <main className="flex min-h-[60vh] flex-col items-center justify-center gap-5 px-4 text-center">
-        <h1 className="font-serif text-3xl text-[#063d32]">Product not found</h1>
-        <Link to="/products" className="rounded-full bg-[#063d32] px-7 py-3 text-sm text-white">Explore products</Link>
+        {productsLoading ? (
+          <>
+            <LoadingSpinner size={30} label="Loading product" />
+            <p className="text-sm text-gray-500">Loading product...</p>
+          </>
+        ) : productsError ? (
+          <>
+            <p className="text-sm text-red-700">{productsError}</p>
+            <button type="button" onClick={retryProducts} className="rounded-full bg-[#063d32] px-7 py-3 text-sm text-white">
+              Try again
+            </button>
+          </>
+        ) : (
+          <>
+            <h1 className="font-serif text-3xl text-[#063d32]">Product not found</h1>
+            <Link to="/products" className="rounded-full bg-[#063d32] px-7 py-3 text-sm text-white">Explore products</Link>
+          </>
+        )}
       </main>
     );
   }
 
   const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
   const liked = wishlistIds.includes(product._id);
-  const cartItem = cartItems.find((item) => item.productId === product._id);
-  const displayedQuantity = cartItem?.quantity ?? quantity;
+  const cartOperation = cartOperations[product._id];
+  const displayedQuantity = cartQuantity ?? quantity;
   const total = product.reviews + reviews.length;
   // Purani rating aur naye reviews ka weighted average
   const average = total
@@ -205,21 +240,28 @@ const ProductDetailsPage = () => {
               <button
                 type="button"
                 aria-label="Decrease quantity"
-                disabled={displayedQuantity <= 1}
+                disabled={displayedQuantity <= 0 || Boolean(cartOperation)}
                 onClick={() => {
                   const nextQuantity = displayedQuantity - 1;
-                  if (cartItem) void setCartQuantity(product._id, nextQuantity);
-                  else setQuantity(nextQuantity);
+                  if (cartItem && nextQuantity === 0) {
+                    void removeFromCart(product._id);
+                  } else if (cartItem) {
+                    void setCartQuantity(product._id, nextQuantity);
+                  } else {
+                    setQuantity(nextQuantity);
+                  }
                 }}
                 className="p-3 disabled:opacity-30"
               >
-                <Minus size={16} />
+                {cartOperation === "decreasing" || cartOperation === "removing"
+                  ? <LoadingSpinner size={16} label="Updating quantity" />
+                  : <Minus size={16} />}
               </button>
               <span className="text-sm font-semibold">{displayedQuantity}</span>
               <button
                 type="button"
                 aria-label="Increase quantity"
-                disabled={displayedQuantity >= 10}
+                disabled={displayedQuantity >= 10 || Boolean(cartOperation)}
                 onClick={() => {
                   const nextQuantity = displayedQuantity + 1;
                   if (cartItem) void setCartQuantity(product._id, nextQuantity);
@@ -227,25 +269,30 @@ const ProductDetailsPage = () => {
                 }}
                 className="p-3 disabled:opacity-30"
               >
-                <Plus size={16} />
+                {cartOperation === "increasing"
+                  ? <LoadingSpinner size={16} label="Updating quantity" />
+                  : <Plus size={16} />}
               </button>
             </div>
 
             <button
               type="button"
-              disabled={!product.inStock || Boolean(cartItem)}
+              disabled={!product.inStock || Boolean(cartItem) || cartOperation === "adding"}
               onClick={async () => {
-                const addedToCart = await addToCart(product._id, displayedQuantity);
+                const addedToCart = await addToCart(product._id, Math.max(1, displayedQuantity));
                 if (!addedToCart) return;
                 toast.success(`${product.name} added to cart.`);
               }}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#A8BBA5] py-3.5 text-sm font-semibold text-[#062e26] hover:bg-[#C5D8CE] disabled:opacity-50"
             >
-              <ShoppingBag size={17} /> {cartItem ? "Added to cart" : "Add to cart"}
+              {cartOperation === "adding"
+                ? <LoadingSpinner size={17} label="Adding product to cart" />
+                : <ShoppingBag size={17} />}
+              {cartOperation === "adding" ? "Adding..." : cartItem ? "Added to cart" : "Add to cart"}
             </button>
             <button
               type="button"
-              disabled={!product.inStock}
+              disabled={!product.inStock || displayedQuantity <= 0}
               onClick={() => navigate("/checkout", { state: { source: "buy-now", buyNowItem: { productId: product._id, quantity: displayedQuantity } } })}
               className="mt-2 w-full rounded-xl bg-[#063d32] py-3.5 text-sm font-semibold text-white hover:bg-[#063d05] disabled:opacity-50"
             >

@@ -1,11 +1,13 @@
 
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useProducts } from "../context/products";
+import { useProducts, useProductsStatus } from "../context/products";
 import ProductCard from "./ProductCard";
+import LoadingSpinner from "./LoadingSpinner";
 
 const Products = () => {
   const products = useProducts();
+  const { loading, error, retry } = useProductsStatus();
   const featuredProducts = products.slice(0, 4);
 
   return (
@@ -42,9 +44,23 @@ const Products = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-        {featuredProducts.map((product) => (
-          <ProductCard key={product._id} product={product} />
-        ))}
+        {loading ? (
+          <div className="col-span-full flex min-h-64 flex-col items-center justify-center gap-3 text-sm text-gray-500">
+            <LoadingSpinner size={26} label="Loading featured products" />
+            <p>Loading products...</p>
+          </div>
+        ) : error && products.length === 0 ? (
+          <div className="col-span-full flex min-h-64 flex-col items-center justify-center gap-3 text-center text-sm text-gray-500">
+            <p>{error}</p>
+            <button type="button" onClick={retry} className="rounded-full bg-[#063d32] px-6 py-3 font-semibold text-white">
+              Try again
+            </button>
+          </div>
+        ) : (
+          featuredProducts.map((product) => (
+            <ProductCard key={product._id} product={product} />
+          ))
+        )}
       </div>
 
       <div className="mt-14 flex justify-center">

@@ -7,8 +7,9 @@ import {
   ArrowUpDown,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { useProducts } from "../context/products";
+import { useProducts, useProductsStatus } from "../context/products";
 import ProductCard from "../components/ProductCard";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 const sortOptions = [
   ["featured", "Featured"],
@@ -21,6 +22,7 @@ const sortOptions = [
 
 const ProductsPage = () => {
   const products = useProducts();
+  const { loading, error, retry } = useProductsStatus();
   const [searchParams, setSearchParams] = useSearchParams();
   const [sortOpen, setSortOpen] = useState(false);
 
@@ -89,8 +91,7 @@ const ProductsPage = () => {
             </h1>
 
             <p className="mt-1 text-sm text-gray-500" role="status">
-              {visible.length}{" "}
-              {visible.length === 1 ? "product" : "products"}
+              {loading ? "Loading products..." : `${visible.length} ${visible.length === 1 ? "product" : "products"}`}
             </p>
           </div>
 
@@ -187,7 +188,24 @@ const ProductsPage = () => {
         )}
 
         {/* Products Grid */}
-        {visible.length > 0 ? (
+        {loading ? (
+          <div className="mt-8 flex min-h-64 flex-col items-center justify-center gap-3 text-sm text-gray-500">
+            <LoadingSpinner size={26} label="Loading products" />
+            <p>Loading products...</p>
+          </div>
+        ) : error && products.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-red-100 bg-white px-4 py-16 text-center">
+            <h2 className="font-serif text-2xl text-[#063d32]">Products couldn’t load</h2>
+            <p className="mt-2 text-sm text-gray-500">{error}</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-5 rounded-full bg-[#063d32] px-6 py-3 text-sm font-semibold text-white"
+            >
+              Try again
+            </button>
+          </div>
+        ) : visible.length > 0 ? (
           <div className="mt-6 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {visible.map((product) => (
               <ProductCard

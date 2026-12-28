@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Heart, ShoppingBag, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
-import { useProducts } from "../context/products";
+import { useProducts, useProductsStatus } from "../context/products";
 import { useStore } from "../context/store";
+import LoadingSpinner from "./LoadingSpinner";
 
 interface WishlistDrawerProps {
   open: boolean;
@@ -12,7 +13,10 @@ interface WishlistDrawerProps {
 
 const WishlistDrawer = ({ open, onClose }: WishlistDrawerProps) => {
   const products = useProducts();
-  const { wishlistIds, toggleWishlist, addToCart } = useStore();
+  const { loading: productsLoading, error: productsError, retry: retryProducts } = useProductsStatus();
+  const { wishlistIds, cartOperations, toggleWishlist, addToCart } = useStore();
+  const [addingAll, setAddingAll] = useState(false);
+  const addingAllLock = useRef(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const items = useMemo(
     () => products.filter((product) => wishlistIds.includes(product._id)),
@@ -37,18 +41,26 @@ const WishlistDrawer = ({ open, onClose }: WishlistDrawerProps) => {
   }, [open, onClose]);
 
   const addAllToCart = async () => {
+    if (addingAllLock.current) return;
     const availableItems = items.filter((product) => product.inStock);
     if (availableItems.length === 0) {
       toast.info("There are no available wishlist items to add.");
       return;
     }
 
-    let addedCount = 0;
-    for (const product of availableItems) {
-      if (await addToCart(product._id)) addedCount += 1;
-    }
-    if (addedCount > 0) {
-      toast.success(`${addedCount} item${addedCount === 1 ? "" : "s"} added to your cart.`);
+    addingAllLock.current = true;
+    setAddingAll(true);
+    try {
+      let addedCount = 0;
+      for (const product of availableItems) {
+        if (await addToCart(product._id)) addedCount += 1;
+      }
+      if (addedCount > 0) {
+        toast.success(`${addedCount} item${addedCount === 1 ? "" : "s"} added to your cart.`);
+      }
+    } finally {
+      addingAllLock.current = false;
+      setAddingAll(false);
     }
   };
 
@@ -98,7 +110,19 @@ const WishlistDrawer = ({ open, onClose }: WishlistDrawerProps) => {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 sm:px-7">
-          {items.length > 0 ? (
+          {productsLoading ? (
+            <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-sm text-gray-500">
+              <LoadingSpinner size={24} label="Loading wishlist products" />
+              Loading wishlist...
+            </div>
+          ) : productsError && products.length === 0 ? (
+            <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center text-sm text-gray-500">
+              <p>{productsError}</p>
+              <button type="button" onClick={retryProducts} className="rounded-full bg-[#063d32] px-5 py-2.5 font-semibold text-white">
+                Try again
+              </button>
+            </div>
+          ) : items.length > 0 ? (
             <ul className="divide-y divide-[#063d32]/10">
               {items.map((product) => (
                 <li key={product._id} className="flex gap-4 py-5">
@@ -146,15 +170,18 @@ const WishlistDrawer = ({ open, onClose }: WishlistDrawerProps) => {
                       </span>
                       <button
                         type="button"
-                        disabled={!product.inStock}
+                        disabled={!product.inStock || Boolean(cartOperations[product._id])}
                         onClick={async () => {
                           const addedToCart = await addToCart(product._id);
                           if (!addedToCart) return;
                           toast.success(`${product.name} added to cart.`);
                         }}
-                        className="rounded-full border border-[#063d32]/20 px-3 py-1.5 text-xs font-semibold text-[#063d32] transition hover:bg-[#063d32] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#063d32]/20 px-3 py-1.5 text-xs font-semibold text-[#063d32] transition hover:bg-[#063d32] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {product.inStock ? "Add to cart" : "Out of stock"}
+                        {cartOperations[product._id] === "adding" && <LoadingSpinner size={13} label="Adding product to cart" />}
+                        {cartOperations[product._id] === "adding"
+                          ? "Adding..."
+                          : product.inStock ? "Add to cart" : "Out of stock"}
                       </button>
                     </div>
                   </div>
@@ -187,10 +214,13 @@ const WishlistDrawer = ({ open, onClose }: WishlistDrawerProps) => {
             <button
               type="button"
               onClick={addAllToCart}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#063d32] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#125b48]"
+              disabled={addingAll}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#063d32] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#125b48] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <ShoppingBag size={17} aria-hidden="true" />
-              Add available items to cart
+              {addingAll
+                ? <LoadingSpinner size={17} label="Adding wishlist items" />
+                : <ShoppingBag size={17} aria-hidden="true" />}
+              {addingAll ? "Adding items..." : "Add available items to cart"}
             </button>
             <p className="mt-2 text-center text-[11px] text-gray-400">
               Saved items stay here when added to your cart.
