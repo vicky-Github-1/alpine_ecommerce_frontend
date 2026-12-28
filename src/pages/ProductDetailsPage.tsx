@@ -49,7 +49,6 @@ const ProductDetailsPage = () => {
   const [image, setImage] = useState(0);
   const [preview, setPreview] = useState(false);
   const [quantity, setQuantity] = useState(1);
-  const [added, setAdded] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -58,12 +57,11 @@ const ProductDetailsPage = () => {
   const [rating, setRating] = useState(5);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
-  const { addToCart, wishlistIds, toggleWishlist } = useStore();
+  const { cartItems, addToCart, setCartQuantity, wishlistIds, toggleWishlist } = useStore();
 
   useEffect(() => {
     setImage(0);
     setQuantity(1);
-    setAdded(false);
     setPreview(false);
     setOpenFaq(0);
     setShowForm(false);
@@ -82,6 +80,8 @@ const ProductDetailsPage = () => {
 
   const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
   const liked = wishlistIds.includes(product._id);
+  const cartItem = cartItems.find((item) => item.productId === product._id);
+  const displayedQuantity = cartItem?.quantity ?? quantity;
   const total = product.reviews + reviews.length;
   // Purani rating aur naye reviews ka weighted average
   const average = total
@@ -202,28 +202,51 @@ const ProductDetailsPage = () => {
             </p>
 
             <div className="mt-4 flex items-center justify-between rounded-xl bg-white px-2">
-              <button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((q) => q - 1)} className="p-3 disabled:opacity-30"><Minus size={16} /></button>
-              <span className="text-sm font-semibold">{quantity}</span>
-              <button type="button" aria-label="Increase quantity" disabled={quantity >= 10} onClick={() => setQuantity((q) => q + 1)} className="p-3 disabled:opacity-30"><Plus size={16} /></button>
+              <button
+                type="button"
+                aria-label="Decrease quantity"
+                disabled={displayedQuantity <= 1}
+                onClick={() => {
+                  const nextQuantity = displayedQuantity - 1;
+                  if (cartItem) void setCartQuantity(product._id, nextQuantity);
+                  else setQuantity(nextQuantity);
+                }}
+                className="p-3 disabled:opacity-30"
+              >
+                <Minus size={16} />
+              </button>
+              <span className="text-sm font-semibold">{displayedQuantity}</span>
+              <button
+                type="button"
+                aria-label="Increase quantity"
+                disabled={displayedQuantity >= 10}
+                onClick={() => {
+                  const nextQuantity = displayedQuantity + 1;
+                  if (cartItem) void setCartQuantity(product._id, nextQuantity);
+                  else setQuantity(nextQuantity);
+                }}
+                className="p-3 disabled:opacity-30"
+              >
+                <Plus size={16} />
+              </button>
             </div>
 
             <button
               type="button"
-              disabled={!product.inStock}
+              disabled={!product.inStock || Boolean(cartItem)}
               onClick={async () => {
-                const addedToCart = await addToCart(product._id, quantity);
+                const addedToCart = await addToCart(product._id, displayedQuantity);
                 if (!addedToCart) return;
-                setAdded(true);
                 toast.success(`${product.name} added to cart.`);
               }}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#A8BBA5] py-3.5 text-sm font-semibold text-[#062e26] hover:bg-[#C5D8CE] disabled:opacity-50"
             >
-              <ShoppingBag size={17} /> {added ? "Added to cart" : "Add to cart"}
+              <ShoppingBag size={17} /> {cartItem ? "Added to cart" : "Add to cart"}
             </button>
             <button
               type="button"
               disabled={!product.inStock}
-              onClick={() => navigate("/checkout", { state: { source: "buy-now", buyNowItem: { productId: product._id, quantity } } })}
+              onClick={() => navigate("/checkout", { state: { source: "buy-now", buyNowItem: { productId: product._id, quantity: displayedQuantity } } })}
               className="mt-2 w-full rounded-xl bg-[#063d32] py-3.5 text-sm font-semibold text-white hover:bg-[#063d05] disabled:opacity-50"
             >
               Buy now
