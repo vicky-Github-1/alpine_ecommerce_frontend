@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { useProducts, useProductsStatus } from "../context/products";
 import { useStore } from "../context/store";
 import LoadingSpinner from "./LoadingSpinner";
+import { productImageSrc } from "../utils/productImages";
 
 interface WishlistDrawerProps {
   open: boolean;
@@ -132,7 +133,7 @@ const WishlistDrawer = ({ open, onClose }: WishlistDrawerProps) => {
                     className="h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-[#f0eee7]"
                   >
                     <img
-                      src={product.images[0]}
+                      src={productImageSrc(product.images)}
                       alt={product.name}
                       className="h-full w-full object-contain"
                     />

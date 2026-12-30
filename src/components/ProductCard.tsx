@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import type { ApiProduct } from "../api/client";
 import { useStore } from "../context/store";
+import { productImageSrc } from "../utils/productImages";
 
 const ProductCard = ({ product }: { product: ApiProduct }) => {
   const { wishlistIds, toggleWishlist } = useStore();
@@ -21,7 +22,7 @@ const ProductCard = ({ product }: { product: ApiProduct }) => {
 
         <Link to={`/products/${product._id}`}>
           <img
-            src={product.images[0]}
+            src={productImageSrc(product.images)}
             alt={product.name}
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"

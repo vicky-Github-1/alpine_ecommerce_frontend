@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { useProducts, useProductsStatus } from "../context/products";
 import { useStore } from "../context/store";
 import LoadingSpinner from "./LoadingSpinner";
+import { productImageSrc } from "../utils/productImages";
 
 const FREE_SHIPPING_THRESHOLD = 4999;
 const SHIPPING_FEE = 199;
@@ -146,7 +147,7 @@ const CartDrawer = ({ open, onClose, onCheckout }: CartDrawerProps) => {
                       className="h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-[#f0eee7]"
                     >
                       <img
-                        src={product.images[0]}
+                        src={productImageSrc(product.images)}
                         alt={product.name}
                         className="h-full w-full object-contain"
                       />
@@ -244,7 +245,7 @@ const CartDrawer = ({ open, onClose, onCheckout }: CartDrawerProps) => {
                       onClick={onClose}
                       className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#f0eee7]"
                     >
-                      <img src={product.images[0]} alt={product.name} className="h-full w-full object-contain" />
+                      <img src={productImageSrc(product.images)} alt={product.name} className="h-full w-full object-contain" />
                     </Link>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium text-[#063d32]">{product.name}</p>

@@ -4,6 +4,7 @@ import { useProducts, useProductsStatus } from "../context/products";
 import { useStore } from "../context/store";
 import { toast } from "react-toastify";
 import LoadingSpinner from "../components/LoadingSpinner";
+import { productImageSrc } from "../utils/productImages";
 
 const CartPage = () => {
   const products = useProducts();
@@ -80,7 +81,7 @@ const CartPage = () => {
                 className="h-28 w-24 shrink-0 overflow-hidden rounded-xl bg-[#f0eee7] sm:h-32 sm:w-28"
               >
                 <img
-                  src={product.images[0]}
+                  src={productImageSrc(product.images)}
                   alt={product.name}
                   className="h-full w-full object-cover"
                 />

@@ -8,6 +8,7 @@ import { useAuth } from "../context/auth";
 import { useProducts } from "../context/products";
 import { useStore } from "../context/store";
 import LoadingSpinner from "../components/LoadingSpinner";
+import { productImageSrc } from "../utils/productImages";
 
 interface CheckoutItem {
   productId: string;
@@ -1065,7 +1066,7 @@ const CheckoutPage = () => {
                   {resolvedItems.map(({ product, quantity }) => (
                     <div key={product._id} className="flex items-center gap-3">
                       <img
-                        src={product.images[0]}
+                        src={productImageSrc(product.images)}
                         alt=""
                         className="h-14 w-14 shrink-0 rounded-lg bg-white object-cover"
                       />

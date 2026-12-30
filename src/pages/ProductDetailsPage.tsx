@@ -7,6 +7,7 @@ import { useStore } from "../context/store";
 import { toast } from "react-toastify";
 import LoadingSpinner from "../components/LoadingSpinner";
 import { api, type ApiProduct } from "../api/client";
+import { productImageSrc } from "../utils/productImages";
 
 interface CustomerReview {
   id: string;
@@ -159,7 +160,7 @@ const ProductDetailsPage = () => {
     : 0;
   const visible = filter ? reviews.filter((r) => r.rating === filter) : reviews;
   const related = products.filter((p) => p.category === product.category && p._id !== product._id).slice(0, 4);
-  const mainImage = product.images[image] ?? product.images[0];
+  const mainImage = productImageSrc(product.images, image);
   const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
   const submitReview = (e: FormEvent<HTMLFormElement>) => {

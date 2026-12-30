@@ -5,6 +5,7 @@ import { api, type ApiOrder } from "../api/client";
 import { useAuth } from "../context/auth";
 import { useProducts } from "../context/products";
 import LoadingSpinner from "../components/LoadingSpinner";
+import { productImageSrc } from "../utils/productImages";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const card = "rounded-2xl border border-[#063d32]/10 bg-white p-5 sm:p-6";
@@ -151,7 +152,7 @@ useEffect(() => {
               {order.items.map((item) => {
                 const product = products.find((p) => p._id === item.productId);
                 const name = item.name || product?.name || `Product ${item.productId}`;
-                const image = item.images?.[0] || product?.images[0];
+                const image = productImageSrc(item.images?.length ? item.images : product?.images);
                 return (
                   <Link key={item.productId} to={`/products/${item.productId}`} className="flex items-center gap-4 py-3">
                     {image && <img src={image} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-[#eef2e9] object-cover" />}
