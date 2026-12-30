@@ -41,6 +41,21 @@ export interface ApiUser {
   name: string;
   email: string;
   role: "customer" | "admin";
+  savedAddresses: ApiSavedAddress[];
+}
+
+export interface ApiSavedAddress {
+  id: string;
+  label: string;
+  phone: string;
+  houseBuilding: string;
+  street: string;
+  area: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  isDefault: boolean;
 }
 
 export interface ApiProduct {
@@ -111,6 +126,11 @@ export const api = {
   request,
   auth: {
     me: () => request<{ user: ApiUser }>("/auth/me"),
+    saveAddresses: (addresses: ApiSavedAddress[]) =>
+      request<{ addresses: ApiSavedAddress[] }>("/auth/addresses", {
+        method: "PUT",
+        body: JSON.stringify({ addresses }),
+      }),
     login: (email: string, password: string) =>
       request<{ user: ApiUser }>("/auth/login", {
         method: "POST",

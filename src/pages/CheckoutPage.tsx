@@ -28,7 +28,7 @@ interface CustomerDetails {
   address?: string;
 }
 
-interface SavedAddress extends Omit<CustomerDetails, "name" | "email" | "phone"> {
+interface SavedAddress extends Omit<CustomerDetails, "name" | "email"> {
   id: string;
   label: string;
   isDefault: boolean;
@@ -86,8 +86,6 @@ const CheckoutPage = () => {
     postalCode: "",
     country: "India",
   };
-
-  const savedAddressKey = `alpine-saved-addresses-${user?.id ?? "guest"}`;
 
   const [currentStep, setCurrentStep] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "online">("cod");
@@ -165,27 +163,21 @@ const CheckoutPage = () => {
   }, [user]);
 
   useEffect(() => {
-    try {
-      if (!user) {
-        setSavedAddresses([]);
-        return;
-      }
-      const saved = window.localStorage.getItem(savedAddressKey);
-      const addresses = saved ? (JSON.parse(saved) as SavedAddress[]) : [];
-
-      setSavedAddresses(addresses);
-
-      const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
-
-      if (defaultAddress) {
-        setSelectedAddressId(defaultAddress.id);
-        setSaveAsDefault(defaultAddress.isDefault);
-        setCustomer((current) => ({ ...current, ...defaultAddress }));
-      }
-    } catch (error) {
-      console.error("Unable to load saved shipping addresses.", error);
+    if (!user) {
+      setSavedAddresses([]);
+      setSelectedAddressId("");
+      return;
     }
-  }, [savedAddressKey, user]);
+
+    const addresses = user.savedAddresses ?? [];
+    setSavedAddresses(addresses);
+    const defaultAddress = addresses.find((address) => address.isDefault) ?? addresses[0];
+    if (defaultAddress) {
+      setSelectedAddressId(defaultAddress.id);
+      setSaveAsDefault(defaultAddress.isDefault);
+      setCustomer((current) => ({ ...current, ...defaultAddress }));
+    }
+  }, [user]);
 
   const resolvedItems = checkoutItems.flatMap((item) => {
     const product = products.find((p) => p._id === item.productId);
@@ -317,7 +309,14 @@ const CheckoutPage = () => {
     }));
   };
 
-  const saveShippingAddress = () => {
+  const saveShippingAddress = async () => {
+    if (!user) {
+      setAddressMessage("Log in to save addresses to your account.");
+      toast.error("Log in to save an address to your account.");
+      showAccount();
+      return;
+    }
+
     if (![customer.houseBuilding, customer.street, customer.area, customer.city].some((v) => v.trim())) {
       setAddressMessage("Enter some address details before saving.");
       toast.error("Add address details before saving.");
@@ -329,6 +328,7 @@ const CheckoutPage = () => {
     const address: SavedAddress = {
       id: existing?.id ?? crypto.randomUUID(),
       label: existing?.label ?? `Address ${savedAddresses.length + 1}`,
+      phone: customer.phone,
       houseBuilding: customer.houseBuilding,
       street: customer.street,
       area: customer.area,
@@ -350,14 +350,14 @@ const CheckoutPage = () => {
     ];
 
     try {
-      window.localStorage.setItem(savedAddressKey, JSON.stringify(next));
-      setSavedAddresses(next);
+      const result = await api.auth.saveAddresses(next);
+      setSavedAddresses(result.addresses);
       setSelectedAddressId(address.id);
-      setAddressMessage("Shipping address saved on this device.");
+      setAddressMessage("Shipping address saved to your account.");
       toast.success("Shipping address saved.");
     } catch (error) {
       console.error("Unable to save shipping address.", error);
-      setAddressMessage("Could not save this address in browser storage.");
+      setAddressMessage(error instanceof Error ? error.message : "Could not save this address.");
       toast.error("Could not save this address.");
     }
   };
