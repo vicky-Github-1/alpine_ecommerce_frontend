@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Check, LoaderCircle, MapPin } from "lucide-react";
+import { ArrowLeft, Check, LoaderCircle, MapPin, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "../api/client";
 import { useAuth } from "../context/auth";
@@ -28,7 +28,7 @@ interface CustomerDetails {
   address?: string;
 }
 
-interface SavedAddress extends Omit<CustomerDetails, "name" | "email"> {
+interface SavedAddress extends Omit<CustomerDetails, "name" | "email" | "phone"> {
   id: string;
   label: string;
   isDefault: boolean;
@@ -72,12 +72,12 @@ const CheckoutPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { cartItems, refreshCart } = useStore();
-  const { user, loading: authLoading, showAccount } = useAuth();
+  const { user, loading: authLoading, showAccount, updatePhone } = useAuth();
 
   const initialCustomer: CustomerDetails = {
     name: user?.name ?? "",
     email: user?.email ?? "",
-    phone: "",
+    phone: user?.phone ?? "",
     houseBuilding: "",
     street: "",
     area: "",
@@ -97,6 +97,7 @@ const CheckoutPage = () => {
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [saveAsDefault, setSaveAsDefault] = useState(false);
   const [addressMessage, setAddressMessage] = useState("");
+  const [isDeletingAddress, setIsDeletingAddress] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
 
   const orderSubmissionStarted = useRef(false);
@@ -159,6 +160,7 @@ const CheckoutPage = () => {
       ...current,
       name: current.name || user.name,
       email: current.email || user.email,
+      phone: current.phone || user.phone || "",
     }));
   }, [user]);
 
@@ -328,7 +330,6 @@ const CheckoutPage = () => {
     const address: SavedAddress = {
       id: existing?.id ?? crypto.randomUUID(),
       label: existing?.label ?? `Address ${savedAddresses.length + 1}`,
-      phone: customer.phone,
       houseBuilding: customer.houseBuilding,
       street: customer.street,
       area: customer.area,
@@ -359,6 +360,40 @@ const CheckoutPage = () => {
       console.error("Unable to save shipping address.", error);
       setAddressMessage(error instanceof Error ? error.message : "Could not save this address.");
       toast.error("Could not save this address.");
+    }
+  };
+
+  const deleteSavedAddress = async () => {
+    const addressToDelete = savedAddresses.find((address) => address.id === selectedAddressId);
+    if (!user || !addressToDelete || isDeletingAddress) return;
+    if (!window.confirm(`Delete "${addressToDelete.label}" from your saved addresses?`)) return;
+
+    setIsDeletingAddress(true);
+    setAddressMessage("");
+    try {
+      const remainingAddresses = savedAddresses.filter((address) => address.id !== addressToDelete.id);
+      const result = await api.auth.saveAddresses(remainingAddresses);
+      const nextAddress = result.addresses.find((address) => address.isDefault) ?? result.addresses[0];
+
+      setSavedAddresses(result.addresses);
+      setSelectedAddressId(nextAddress?.id ?? "");
+      setSaveAsDefault(nextAddress?.isDefault ?? false);
+      setCustomer((current) => ({
+        ...current,
+        houseBuilding: nextAddress?.houseBuilding ?? "",
+        street: nextAddress?.street ?? "",
+        area: nextAddress?.area ?? "",
+        city: nextAddress?.city ?? "",
+        state: nextAddress?.state ?? "",
+        postalCode: nextAddress?.postalCode ?? "",
+        country: nextAddress?.country ?? "India",
+      }));
+      toast.success(`"${addressToDelete.label}" address deleted.`);
+    } catch (error) {
+      console.error("Unable to delete saved shipping address.", error);
+      toast.error("Could not delete this address.");
+    } finally {
+      setIsDeletingAddress(false);
     }
   };
 
@@ -537,11 +572,21 @@ const CheckoutPage = () => {
     }
   };
 
-  const placeOrder = (event: FormEvent<HTMLFormElement>) => {
+  const placeOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (currentStep === 0) {
-      if (validateContact()) setCurrentStep(1);
+      if (!validateContact()) return;
+      if (user && user.phone !== customer.phone.trim()) {
+        try {
+          await updatePhone(customer.phone.trim());
+        } catch (error) {
+          console.error("Unable to save the user's phone number.", error);
+          toast.error(error instanceof Error ? error.message : "Could not save your phone number.");
+          return;
+        }
+      }
+      setCurrentStep(1);
       return;
     }
 
@@ -849,26 +894,44 @@ const CheckoutPage = () => {
                     )}
 
                     {savedAddresses.length > 0 && (
-                      <label className="mt-4 block text-xs font-medium text-[#53645b]">
-                        Saved address
+                      <div className="mt-4 flex flex-wrap items-end gap-3">
+                        <label className="block min-w-[220px] flex-1 text-xs font-medium text-[#53645b]">
+                          Saved address
 
-                        <select
-                          value={selectedAddressId}
-                          onChange={(event) =>
-                            selectSavedAddress(event.target.value)
-                          }
-                          className={control}
-                        >
-                          <option value="">Enter a new address</option>
+                          <select
+                            value={selectedAddressId}
+                            onChange={(event) =>
+                              selectSavedAddress(event.target.value)
+                            }
+                            className={control}
+                          >
+                            <option value="">Enter a new address</option>
 
-                          {savedAddresses.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {a.label}
-                              {a.isDefault ? " (default)" : ""}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                            {savedAddresses.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.label}
+                                {a.isDefault ? " (default)" : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        {selectedAddressId && (
+                          <button
+                            type="button"
+                            onClick={deleteSavedAddress}
+                            disabled={isDeletingAddress}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {isDeletingAddress ? (
+                              <LoaderCircle size={14} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={14} />
+                            )}
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-6">

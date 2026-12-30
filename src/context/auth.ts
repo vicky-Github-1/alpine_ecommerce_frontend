@@ -11,6 +11,7 @@ export interface AuthContextValue {
   hideAccount: () => void;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  updatePhone: (phone: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 

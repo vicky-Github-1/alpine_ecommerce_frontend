@@ -40,6 +40,7 @@ export interface ApiUser {
   id: string;
   name: string;
   email: string;
+  phone: string;
   role: "customer" | "admin";
   savedAddresses: ApiSavedAddress[];
 }
@@ -47,7 +48,6 @@ export interface ApiUser {
 export interface ApiSavedAddress {
   id: string;
   label: string;
-  phone: string;
   houseBuilding: string;
   street: string;
   area: string;
@@ -130,6 +130,11 @@ export const api = {
       request<{ addresses: ApiSavedAddress[] }>("/auth/addresses", {
         method: "PUT",
         body: JSON.stringify({ addresses }),
+      }),
+    updatePhone: (phone: string) =>
+      request<{ user: ApiUser }>("/auth/phone", {
+        method: "PUT",
+        body: JSON.stringify({ phone }),
       }),
     login: (email: string, password: string) =>
       request<{ user: ApiUser }>("/auth/login", {

@@ -61,6 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionRestored(false);
   };
 
+  const updatePhone = async (phone: string) => {
+    const result = await api.auth.updatePhone(phone);
+    setUser(result.user);
+  };
+
   const logout = async () => {
     await api.auth.logout();
 
@@ -79,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hideAccount: () => setAccountOpen(false),
         login,
         register,
+        updatePhone,
         logout,
       }}
     >
