@@ -119,6 +119,7 @@ export interface ApiOrder {
     platform: string;
     status: "pending" | "created" | "paid" | "failed" | "cancelled";
     transactionId: string | null;
+    currency?: string;
   };
 }
 

@@ -18,33 +18,37 @@ const OrderConfirmationPage = () => {
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
-  useEffect(() => {
-    if (!user || !reference) {
-      setLoading(false);
-      return;
-    }
-    let active = true;
-    const loadOrder = () => {
-      void api.orders.list()
-        .then(({ orders }) => {
-          if (active) setOrder(orders.find((item) => item.reference === reference));
-        })
-        .catch((error: unknown) => {
-          console.error("Unable to load this order.", error);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    };
-    loadOrder();
-    const timer = window.setInterval(loadOrder, 60_000);
-    window.addEventListener("focus", loadOrder);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", loadOrder);
-    };
-  }, [reference, user]);
+  
+useEffect(() => {
+  if (!user || !reference) {
+    setLoading(false);
+    return;
+  }
+
+  let active = true;
+
+  const loadOrder = () => {
+    void api.orders.list()
+      .then(({ orders }) => {
+        if (active) {
+          setOrder(orders.find((item) => item.reference === reference));
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to load this order.", error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+  };
+
+  loadOrder();
+
+  return () => {
+    active = false;
+  };
+}, [reference, user]);
+
 
   if (loading) {
     return (

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CircleAlert, Clock3, PackageCheck, RefreshCw, ShoppingBag, Truck } from "lucide-react";
+import { Check, CircleAlert, Clock3, FileText, PackageCheck, RefreshCw, ShoppingBag, Truck } from "lucide-react";
 import { toast } from "react-toastify";
 import { api, type ApiOrder } from "../api/client";
 import { useAuth } from "../context/auth";
 import LoadingSpinner from "../components/LoadingSpinner";
+import InvoiceDrawer from "../components/InvoiceDrawer";
 
 const steps = [
   { label: "Order placed", icon: ShoppingBag },
@@ -22,10 +23,12 @@ const orderStatusLabel = (status: ApiOrder["status"]) => ({
 function OrderCard({
   order,
   onCancel,
+  onViewInvoice,
   cancelling,
 }: {
   order: ApiOrder;
   onCancel: (orderId: string) => void;
+  onViewInvoice: (order: ApiOrder) => void;
   cancelling: boolean;
 }) {
   const awaitingPayment = order.payment.platform === "Razorpay" && order.payment.status !== "paid";
@@ -139,6 +142,15 @@ function OrderCard({
             >
               Order details <Clock3 size={15} />
             </Link>
+            {order.status === "delivered" && (
+              <button
+                type="button"
+                onClick={() => onViewInvoice(order)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#063d32]/20 px-4 py-2.5 text-sm font-semibold text-[#063d32] transition hover:bg-[#eef2e9]"
+              >
+                View invoice <FileText size={15} />
+              </button>
+            )}
             {canCancel && (
               <button
                 type="button"
@@ -164,6 +176,8 @@ export default function OrdersPage() {
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<ApiOrder | null>(null);
+  const closeInvoice = useCallback(() => setInvoiceOrder(null), []);
 
   const cancelOrder = async (orderId: string) => {
     if (!window.confirm("Cancel this unpaid online order?")) return;
@@ -182,43 +196,48 @@ export default function OrdersPage() {
     }
   };
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (user?.role !== "customer") {
-      setOrders([]);
-      setLoading(false);
-      setError("");
-      return;
-    }
+  
+useEffect(() => {
+  if (authLoading) return;
 
-    let active = true;
-    const loadOrders = () => {
-      void api.orders.list()
-        .then(({ orders: currentOrders }) => {
-          if (!active) return;
-          setOrders(currentOrders);
-          setError("");
-        })
-        .catch((loadError: unknown) => {
-          if (!active) return;
-          console.error("Unable to load customer orders.", loadError);
-          setError(loadError instanceof Error ? loadError.message : "Could not load your orders.");
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    };
+  if (user?.role !== "customer") {
+    setOrders([]);
+    setLoading(false);
+    setError("");
+    return;
+  }
 
-    setLoading(true);
-    loadOrders();
-    const interval = window.setInterval(loadOrders, 30_000);
-    window.addEventListener("focus", loadOrders);
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-      window.removeEventListener("focus", loadOrders);
-    };
-  }, [authLoading, user?.id, user?.role, refreshKey]);
+  let active = true;
+
+  const loadOrders = () => {
+    void api.orders.list()
+      .then(({ orders: currentOrders }) => {
+        if (!active) return;
+        setOrders(currentOrders);
+        setError("");
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return;
+        console.error("Unable to load customer orders.", loadError);
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Could not load your orders."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+  };
+
+  setLoading(true);
+  loadOrders();
+
+  return () => {
+    active = false;
+  };
+}, [authLoading, user?.id, user?.role, refreshKey]);
+
 
   return (
     <main className="min-h-[65vh] bg-[#fbfaf6] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
@@ -295,12 +314,16 @@ export default function OrdersPage() {
                 key={order.id}
                 order={order}
                 onCancel={cancelOrder}
+                onViewInvoice={setInvoiceOrder}
                 cancelling={cancellingOrderId === order.id}
               />
             ))}
           </div>
         )}
       </div>
+      {invoiceOrder && (
+        <InvoiceDrawer order={invoiceOrder} onClose={closeInvoice} />
+      )}
     </main>
   );
 }
