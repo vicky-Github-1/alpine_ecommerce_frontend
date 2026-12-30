@@ -116,7 +116,7 @@ export default function InvoiceDrawer({ order, onClose }: InvoiceDrawerProps) {
     }
   };
 
-  return (
+    return (
     <div
       className={`fixed inset-0 z-[100] transition-[visibility] duration-300 ${
         isOpen ? "visible" : "invisible"
@@ -136,22 +136,26 @@ export default function InvoiceDrawer({ order, onClose }: InvoiceDrawerProps) {
         role="dialog"
         aria-modal="true"
         aria-label={`Invoice preview for order ${order.reference}`}
-        className={`absolute right-0 top-0 flex h-full w-full flex-col bg-[#fbfaf6] shadow-2xl transition-transform duration-300 ease-out sm:max-w-[760px] ${
+        className={`absolute right-0 top-0 flex h-[100dvh] w-full flex-col bg-[#fbfaf6] shadow-2xl transition-transform duration-300 ease-out sm:max-w-[760px] ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#063d32]/10 px-4 py-4 sm:px-6">
-          <div className="min-w-0">
+        <header className="flex flex-wrap items-center gap-3 border-b border-[#063d32]/10 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="order-1 min-w-0 flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#9a7750]">Alpine · Invoice</p>
-            <h2 className="mt-1 truncate font-serif text-xl text-[#063d32]">Order {order.reference}</h2>
+            <h2 className="mt-1 break-words font-serif text-base text-[#063d32] sm:text-xl">
+              Order {order.reference}
+            </h2>
           </div>
-          <div className="flex items-center gap-2">
+
+          {/* Mobile: full-width second row. Desktop: same row. */}
+          <div className="order-3 flex w-full gap-2 md:order-2 md:w-auto">
             <button
               type="button"
               onClick={downloadInvoice}
               disabled={!pdfUrl || loading || downloading}
               aria-busy={downloading}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#063d32] px-3 py-2 text-xs font-semibold text-white hover:bg-[#125b48] disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:text-sm"
+              className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#063d32] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125b48] disabled:cursor-not-allowed disabled:opacity-50 md:flex-none"
             >
               {downloading ? (
                 <LoaderCircle size={15} className="animate-spin" />
@@ -164,30 +168,31 @@ export default function InvoiceDrawer({ order, onClose }: InvoiceDrawerProps) {
               type="button"
               onClick={printInvoice}
               disabled={!pdfUrl || loading}
-              className="inline-flex items-center gap-2 rounded-lg border border-[#063d32]/20 px-3 py-2 text-xs font-semibold text-[#063d32] hover:bg-[#eef2e9] disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:text-sm"
+              className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#063d32]/20 px-4 py-2.5 text-sm font-semibold text-[#063d32] hover:bg-[#eef2e9] disabled:cursor-not-allowed disabled:opacity-50 md:flex-none"
             >
               <Printer size={15} />
-              <span className="hidden sm:inline">Print Invoice</span>
-            </button>
-            <button
-              type="button"
-              onClick={closeDrawer}
-              aria-label="Close invoice preview"
-              className="rounded-lg p-2 text-[#063d32] hover:bg-[#eef2e9]"
-            >
-              <X size={20} />
+              Print
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={closeDrawer}
+            aria-label="Close invoice preview"
+            className="order-2 shrink-0 rounded-lg p-2 text-[#063d32] hover:bg-[#eef2e9] md:order-3"
+          >
+            <X size={20} />
+          </button>
         </header>
 
-        <div className="flex min-h-0 flex-1 items-center justify-center p-3 sm:p-5">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-5">
           {loading ? (
             <div className="flex flex-col items-center gap-3 text-sm text-gray-500">
               <LoadingSpinner size={28} label="Generating invoice PDF" />
               Generating invoice preview...
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center gap-3 text-center">
+            <div className="flex flex-col items-center gap-3 px-4 text-center">
               <AlertCircle size={28} className="text-red-700" />
               <p className="text-sm text-red-800">{error}</p>
               <button
@@ -200,13 +205,23 @@ export default function InvoiceDrawer({ order, onClose }: InvoiceDrawerProps) {
               </button>
             </div>
           ) : pdfUrl ? (
-            <iframe
-              ref={iframeRef}
-              title={`Invoice PDF for order ${order.reference}`}
-              src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
-              onLoad={() => setPdfLoaded(true)}
-              className="h-full w-full rounded-lg border border-[#063d32]/10 bg-white shadow-sm"
-            />
+            <>
+              <iframe
+                ref={iframeRef}
+                title={`Invoice PDF for order ${order.reference}`}
+                src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
+                onLoad={() => setPdfLoaded(true)}
+                className="min-h-0 w-full flex-1 rounded-lg border border-[#063d32]/10 bg-white shadow-sm"
+              />
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-[#063d32] underline md:hidden"
+              >
+                Preview nahi dikh raha? Open PDF
+              </a>
+            </>
           ) : (
             <div className="flex items-center gap-2 text-sm text-gray-500">
               <LoaderCircle size={18} className="animate-spin" />
@@ -217,4 +232,5 @@ export default function InvoiceDrawer({ order, onClose }: InvoiceDrawerProps) {
       </aside>
     </div>
   );
+
 }
