@@ -97,6 +97,7 @@ const CheckoutPage = () => {
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [saveAsDefault, setSaveAsDefault] = useState(false);
   const [addressMessage, setAddressMessage] = useState("");
+  const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [isDeletingAddress, setIsDeletingAddress] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
 
@@ -312,6 +313,7 @@ const CheckoutPage = () => {
   };
 
   const saveShippingAddress = async () => {
+    if (isSavingAddress || isDeletingAddress) return;
     if (!user) {
       setAddressMessage("Log in to save addresses to your account.");
       toast.error("Log in to save an address to your account.");
@@ -350,6 +352,7 @@ const CheckoutPage = () => {
       address,
     ];
 
+    setIsSavingAddress(true);
     try {
       const result = await api.auth.saveAddresses(next);
       setSavedAddresses(result.addresses);
@@ -360,12 +363,14 @@ const CheckoutPage = () => {
       console.error("Unable to save shipping address.", error);
       setAddressMessage(error instanceof Error ? error.message : "Could not save this address.");
       toast.error("Could not save this address.");
+    } finally {
+      setIsSavingAddress(false);
     }
   };
 
   const deleteSavedAddress = async () => {
     const addressToDelete = savedAddresses.find((address) => address.id === selectedAddressId);
-    if (!user || !addressToDelete || isDeletingAddress) return;
+    if (!user || !addressToDelete || isDeletingAddress || isSavingAddress) return;
     if (!window.confirm(`Delete "${addressToDelete.label}" from your saved addresses?`)) return;
 
     setIsDeletingAddress(true);
@@ -920,7 +925,7 @@ const CheckoutPage = () => {
                           <button
                             type="button"
                             onClick={deleteSavedAddress}
-                            disabled={isDeletingAddress}
+                            disabled={isDeletingAddress || isSavingAddress}
                             className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {isDeletingAddress ? (
@@ -960,11 +965,19 @@ const CheckoutPage = () => {
                       <button
                         type="button"
                         onClick={saveShippingAddress}
-                        className="font-semibold underline underline-offset-4"
+                        disabled={isSavingAddress || isDeletingAddress}
+                        className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {selectedAddressId
-                          ? "Update saved address"
-                          : "Save this address"}
+                        {(isSavingAddress || isDeletingAddress) && (
+                          <LoaderCircle size={14} className="animate-spin" />
+                        )}
+                        {isSavingAddress
+                          ? "Saving address..."
+                          : isDeletingAddress
+                            ? "Deleting address..."
+                            : selectedAddressId
+                              ? "Update saved address"
+                              : "Save this address"}
                       </button>
                     </div>
 
